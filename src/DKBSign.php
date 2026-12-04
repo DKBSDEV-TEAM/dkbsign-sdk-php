@@ -7,6 +7,7 @@ namespace DKBSign;
 use DKBSign\Enums\NotificationChannel;
 use DKBSign\Enums\SignatureLevel;
 use DKBSign\Enums\SignatureOrder;
+use DKBSign\Enums\WebhookEvent;
 use DKBSign\Services\HttpClient;
 use DKBSign\Services\HttpResponse;
 use DKBSign\Support\Anchor;
@@ -429,6 +430,115 @@ final class DKBSign
     public function listReceivedEnvelopes(): HttpResponse
     {
         return $this->httpClient->get(sprintf('%s/api/v4/envelopes/received', $this->baseUrl));
+    }
+
+    public function getEnvelope(string $batchId): HttpResponse
+    {
+        return $this->httpClient->get(
+            sprintf('%s/api/v4/envelopes/%s', $this->baseUrl, rawurlencode($batchId))
+        );
+    }
+
+    /**
+     * @param  array{reason?: string}  $payload
+     */
+    public function cancelEnvelope(string $batchId, array $payload = []): HttpResponse
+    {
+        return $this->httpClient->postJson(
+            sprintf('%s/api/v4/envelopes/%s/cancel', $this->baseUrl, rawurlencode($batchId)),
+            $payload
+        );
+    }
+
+    /**
+     * Current file for an envelope document (signed PDF when available).
+     * `body['content']` is the raw PDF bytes; `body['content_type']` is usually application/pdf.
+     */
+    public function getEnvelopeDocumentFile(string $docUuid): HttpResponse
+    {
+        return $this->httpClient->getBinary(
+            sprintf('%s/api/v4/envelopes/documents/%s/file', $this->baseUrl, rawurlencode($docUuid))
+        );
+    }
+
+    /**
+     * List signature webhooks for the authenticated API user.
+     */
+    public function listWebhooks(): HttpResponse
+    {
+        return $this->httpClient->get(sprintf('%s/api/v4/webhooks', $this->baseUrl));
+    }
+
+    /**
+     * Register an HTTPS callback. The response includes `secret` once.
+     *
+     * @param  array<int, string|WebhookEvent>|null  $events
+     */
+    public function createWebhook(string $url, ?array $events = null, bool $enabled = true): HttpResponse
+    {
+        $payload = [
+            'url' => $url,
+            'enabled' => $enabled,
+        ];
+
+        if ($events !== null) {
+            $payload['events'] = array_map(
+                static fn (string|WebhookEvent $event): string => $event instanceof WebhookEvent
+                    ? $event->value
+                    : $event,
+                $events
+            );
+        }
+
+        return $this->httpClient->postJson(sprintf('%s/api/v4/webhooks', $this->baseUrl), $payload);
+    }
+
+    public function getWebhook(string $webhookUuid): HttpResponse
+    {
+        return $this->httpClient->get(
+            sprintf('%s/api/v4/webhooks/%s', $this->baseUrl, rawurlencode($webhookUuid))
+        );
+    }
+
+    /**
+     * @param  array{url?: string, events?: array<int, string|WebhookEvent>, enabled?: bool}  $payload
+     */
+    public function updateWebhook(string $webhookUuid, array $payload): HttpResponse
+    {
+        if (isset($payload['events']) && is_array($payload['events'])) {
+            $payload['events'] = array_map(
+                static fn (string|WebhookEvent $event): string => $event instanceof WebhookEvent
+                    ? $event->value
+                    : $event,
+                $payload['events']
+            );
+        }
+
+        return $this->httpClient->putJson(
+            sprintf('%s/api/v4/webhooks/%s', $this->baseUrl, rawurlencode($webhookUuid)),
+            $payload
+        );
+    }
+
+    public function deleteWebhook(string $webhookUuid): HttpResponse
+    {
+        return $this->httpClient->delete(
+            sprintf('%s/api/v4/webhooks/%s', $this->baseUrl, rawurlencode($webhookUuid))
+        );
+    }
+
+    public function rotateWebhookSecret(string $webhookUuid): HttpResponse
+    {
+        return $this->httpClient->postJson(
+            sprintf('%s/api/v4/webhooks/%s/rotate-secret', $this->baseUrl, rawurlencode($webhookUuid))
+        );
+    }
+
+    public function testWebhook(string $webhookUuid): HttpResponse
+    {
+        return $this->httpClient->postJson(
+            sprintf('%s/api/v4/webhooks/%s/test', $this->baseUrl, rawurlencode($webhookUuid))
+        );
     }
 
     public function sendInvitation(string $recipientEmail, string $subject, EmailTemplate $emailTemplate): HttpResponse
