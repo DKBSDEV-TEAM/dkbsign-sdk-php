@@ -1,6 +1,6 @@
 # DKBSign PHP SDK
 
-PHP client library for the [DKBSign](https://api.dkbsigns.com) electronic signature API: self-sign PDFs, create multi-signer envelopes, verify signed documents, and send email, SMS, and WhatsApp notifications through the gateway.
+PHP client library for the [DKBSign](https://api.dkbsigns.com) electronic signature API: self-sign PDFs, create multi-signer envelopes, register signature webhooks, verify signed documents, and send email, SMS, and WhatsApp notifications through the gateway.
 
 ## Requirements
 
@@ -160,6 +160,13 @@ Attachments are stored with a document and are not signed. `setAttachments($docu
 | `envelopes()`                                  | `POST {baseUrl}/api/v4/envelopes`         | Multipart: PDF(s), attachments, JSON `payload`       |
 | `listSentEnvelopes()`                          | `GET {baseUrl}/api/v4/envelopes`          | Envelopes you created                                |
 | `listReceivedEnvelopes()`                      | `GET {baseUrl}/api/v4/envelopes/received` | Envelopes where you are a signer                     |
+| `getEnvelope(string $batchId)`                 | `GET {baseUrl}/api/v4/envelopes/{batchId}` | One envelope (status / documents / signers)        |
+| `cancelEnvelope(string $batchId, …)`           | `POST …/envelopes/{batchId}/cancel`       | Cancel an in-progress envelope                       |
+| `getEnvelopeDocumentFile(string $docUuid)`     | `GET …/envelopes/documents/{docUuid}/file` | Current PDF bytes (signed when available)           |
+| `listWebhooks()`                               | `GET {baseUrl}/api/v4/webhooks`           | Registered signature webhooks                        |
+| `createWebhook(string $url, …)`                | `POST {baseUrl}/api/v4/webhooks`          | Register HTTPS callback (`secret` once)              |
+| `getWebhook` / `updateWebhook` / `deleteWebhook` | `GET` / `PUT` / `DELETE …/webhooks/{uuid}` | Manage a subscription                             |
+| `rotateWebhookSecret` / `testWebhook`          | `POST …/rotate-secret` / `…/test`         | Rotate HMAC secret / queue `webhook.test`            |
 | `listSignedDocuments(?string $status, …)`      | `GET {baseUrl}/api/v4/documents`          | Your documents (`status`, `page`, `per_page`)        |
 | `verifyDocument(string $uuid)`                 | `GET {baseUrl}/api/v4/verify/{uuid}`      | Public check that a document is signed               |
 | `sendInvitation(…)`                            | `POST {baseUrl}/api/notifications/email`  | Queue an invitation email                            |
@@ -294,10 +301,57 @@ $check = $client->verifyDocument($documents->body['documents'][0]['uuid']);
 
 $sent = $client->listSentEnvelopes();
 $received = $client->listReceivedEnvelopes();
+$one = $client->getEnvelope($sent->body['envelopes'][0]['batch_id'] ?? '…');
 // $sent->body['envelopes'], $received->body['envelopes']
 ```
 
 `verifyDocument()` asks for JSON (`format=json`). A signed document returns `valid: true`.
+
+### Signature webhooks
+
+Register an HTTPS URL to receive envelope lifecycle events (`signer.signed`, `envelope.completed`, `envelope.refused`, `envelope.cancelled`). The API returns `secret` **once** on create/rotate — store it and verify `X-DKBSign-Signature` on each delivery.
+
+```php
+use DKBSign\DKBSign;
+use DKBSign\Enums\WebhookEvent;
+use DKBSign\Support\WebhookVerifier;
+
+$client = new DKBSign('https://api.dkbsigns.com', 'your-api-token');
+
+$created = $client->createWebhook(
+    'https://partner.example/hooks/dkbsign',
+    [
+        WebhookEvent::SIGNER_SIGNED,
+        WebhookEvent::ENVELOPE_COMPLETED,
+        WebhookEvent::ENVELOPE_REFUSED,
+        WebhookEvent::ENVELOPE_CANCELLED,
+    ],
+);
+// $created->statusCode === 201
+// $created->body['uuid'], $created->body['secret']  // secret shown once
+
+$uuid = $created->body['uuid'];
+$client->testWebhook($uuid);           // 202 — queues webhook.test
+$client->listWebhooks();               // { webhooks: […] }
+$client->updateWebhook($uuid, ['enabled' => true]);
+$client->rotateWebhookSecret($uuid);   // new secret once
+$client->deleteWebhook($uuid);
+
+// On your listener (raw request body + header):
+$ok = WebhookVerifier::verify(
+    $secret,
+    $rawBody,
+    $_SERVER['HTTP_X_DKBSIGN_SIGNATURE'] ?? '',
+);
+if ($ok) {
+    $event = json_decode($rawBody, true);
+    // After envelope.completed, fetch PDF:
+    // $pdf = $client->getEnvelopeDocumentFile($event['documents'][0]['uuid']);
+    // file_put_contents('signed.pdf', $pdf->body['content']);
+}
+```
+
+Payloads are JSON metadata only (no PDF bytes). See the docs concept **Signature webhooks** for headers and delivery behaviour.
 
 ### Notifications
 
@@ -350,8 +404,10 @@ WhatsApp uses `error_code` `WHATSAPP_QUOTA_REACHED`. The public API does not exp
 `DKBSign\Services\HttpClient` wraps Guzzle and returns `HttpResponse`:
 
 - `post()` — multipart requests
-- `postJson()` — JSON POST
+- `postJson()` / `putJson()` — JSON POST / PUT
 - `get()` — JSON GET
+- `getBinary()` — binary GET (PDF downloads)
+- `delete()` — DELETE
 
 Failed HTTP status codes surface as Guzzle exceptions unless you handle them around the client.
 
@@ -402,6 +458,15 @@ Failed HTTP status codes surface as Guzzle exceptions unless you handle them aro
 | `APPROVAL`  | `approval`  |
 
 Qualified signing accepts `signature`, `initials`, and `text`. Envelopes and self-sign also accept the other types.
+
+### `WebhookEvent`
+
+| Case                  | Value                 |
+| --------------------- | --------------------- |
+| `SIGNER_SIGNED`       | `signer.signed`       |
+| `ENVELOPE_COMPLETED`  | `envelope.completed`  |
+| `ENVELOPE_REFUSED`    | `envelope.refused`    |
+| `ENVELOPE_CANCELLED`  | `envelope.cancelled`  |
 
 ## Demo
 
