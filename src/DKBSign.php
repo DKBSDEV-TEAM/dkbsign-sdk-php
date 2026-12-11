@@ -35,6 +35,11 @@ final class DKBSign
 
     protected string $envelopeDescription;
 
+    /**
+     * Absolute http(s) URL. Stored on the envelope and appended to every signing_url.
+     */
+    protected ?string $returnUrl = null;
+
     protected string $signatureOrder = SignatureOrder::ORDERED->value;
 
     protected array $documents;
@@ -98,6 +103,20 @@ final class DKBSign
     public function setEnvelopeDescription(string $envelopeDescription): self
     {
         $this->envelopeDescription = $envelopeDescription;
+
+        return $this;
+    }
+
+    /**
+     * Optional absolute http(s) URL. The API stores it on the envelope and
+     * appends `?return_url=` to every `signing_url` (including automatic
+     * next-signer invitations). After sign or refuse, the hosted signing
+     * page redirects there and adds `status` plus `batch_id`.
+     */
+    public function setReturnUrl(?string $returnUrl): self
+    {
+        $trimmed = $returnUrl === null ? '' : trim($returnUrl);
+        $this->returnUrl = $trimmed === '' ? null : $trimmed;
 
         return $this;
     }
@@ -384,17 +403,40 @@ final class DKBSign
 
             [
                 'name' => 'payload',
-                'contents' => json_encode([
-                    'title' => $this->envelopeTitle,
-                    'message' => $this->envelopeDescription,
-                    'signing_order' => $this->signatureOrder,
-                    'signature_level' => $this->signatureLevel,
-                    'signers' => $this->signers,
-                ]),
+                'contents' => json_encode($this->buildEnvelopePayload()),
             ],
         ]);
 
         return $response;
+    }
+
+    /**
+     * JSON body for `POST /api/v4/envelopes` multipart `payload`.
+     *
+     * @return array{
+     *     title: string,
+     *     message: string,
+     *     signing_order: string,
+     *     signature_level: string,
+     *     signers: array<int, Signer>,
+     *     return_url?: string
+     * }
+     */
+    private function buildEnvelopePayload(): array
+    {
+        $payload = [
+            'title' => $this->envelopeTitle,
+            'message' => $this->envelopeDescription,
+            'signing_order' => $this->signatureOrder,
+            'signature_level' => $this->signatureLevel,
+            'signers' => $this->signers,
+        ];
+
+        if ($this->returnUrl !== null) {
+            $payload['return_url'] = $this->returnUrl;
+        }
+
+        return $payload;
     }
 
     public function listSignedDocuments(?string $status = null, int $page = 1, int $perPage = 20): HttpResponse

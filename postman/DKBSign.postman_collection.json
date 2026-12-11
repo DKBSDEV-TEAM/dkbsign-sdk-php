@@ -427,12 +427,12 @@
                 {
                   "key": "payload",
                   "type": "text",
-                  "value": "{\"title\":\"NDA\",\"message\":\"Please sign this NDA\",\"signing_order\":\"ordered\",\"signature_level\":\"advanced\",\"signers\":[{\"name\":\"Doe\",\"first_name\":\"Jane\",\"email\":\"jane@example.com\",\"phone\":\"+2250700000001\",\"priority\":1,\"positions\":{\"0\":[{\"page\":0,\"x\":120,\"y\":200,\"width\":200,\"height\":70,\"type\":\"signature\"}],\"1\":[{\"page\":0,\"x\":120,\"y\":200,\"width\":200,\"height\":70,\"type\":\"signature\"}]}}]}"
+                  "value": "{\"title\":\"NDA\",\"message\":\"Please sign this NDA\",\"signing_order\":\"ordered\",\"signature_level\":\"advanced\",\"return_url\":\"https://integrator.example/after-sign\",\"signers\":[{\"name\":\"Doe\",\"first_name\":\"Jane\",\"email\":\"jane@example.com\",\"phone\":\"+2250700000001\",\"priority\":1,\"positions\":{\"0\":[{\"page\":0,\"x\":120,\"y\":200,\"width\":200,\"height\":70,\"type\":\"signature\"}],\"1\":[{\"page\":0,\"x\":120,\"y\":200,\"width\":200,\"height\":70,\"type\":\"signature\"}]}}]}"
                 }
               ]
             },
             "url": "{{baseUrl}}/api/v4/envelopes",
-            "description": "SDK: `envelopes()`. Creates the batch and does not send email.\n\n`signing_order` is `ordered` or `any`. `signature_level` applies to every signer. `phone` is E.164. `positions` is an object keyed by document index (`\"0\"` is the first file in `documents[]`). Field `type` matches self-sign.\n\nFor ordered signing, invite only the current priority. For `any`, invite everyone after this call.\n\nExpect HTTP 201 with `batch_id`, `title`, `documents`, and `signers` (each with `signing_url` and `status`). A 201 response stores `signingUrl` and `signerEmail` from the first signer."
+            "description": "SDK: `envelopes()` / `setReturnUrl()`. Creates the batch and does not send email.\n\n`signing_order` is `ordered` or `any`. `signature_level` applies to every signer. `phone` is E.164. `positions` is an object keyed by document index (`\"0\"` is the first file in `documents[]`). Field `type` matches self-sign.\n\nOptional `return_url` is an absolute http(s) URL. It is stored on the envelope and appended as `?return_url=` on every `signing_url` (including automatic next-signer invitations). After sign or refuse, the hosted page redirects there with `status` and `batch_id`.\n\nFor ordered signing, invite only the current priority. For `any`, invite everyone after this call.\n\nExpect HTTP 201 with `batch_id`, `title`, `documents`, and `signers` (each with `signing_url` and `status`). A 201 response stores `signingUrl` and `signerEmail` from the first signer."
           },
           "response": []
         },
