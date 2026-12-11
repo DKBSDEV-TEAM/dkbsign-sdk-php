@@ -90,6 +90,7 @@ $envelope = $client
     ->setAttachments(0, ['/path/to/id-copy.pdf'])
     ->setEnvelopeTitle('NDA')
     ->setEnvelopeDescription('Please sign this NDA')
+    ->setReturnUrl('https://integrator.example/after-sign') // optional
     ->setSignatureOrder(SignatureOrder::ORDERED->value)
     ->setSignatureLevel(SignatureLevel::ADVANCED->value)
     ->setSigners([
@@ -125,6 +126,7 @@ $envelope = $client
 
 // $envelope->statusCode === 201
 // $envelope->body['batch_id'], $envelope->body['signers'][0]['signing_url']
+// When setReturnUrl() was used, signing_url includes ?return_url=…
 
 // Step 2: notify signers (202 = queued for delivery)
 $signer = $envelope->body['signers'][0];
@@ -223,6 +225,7 @@ Chain these before `envelopes()`:
 | `setAttachments(int $index, string[] $paths)` | Advisory files for that document index         |
 | `setEnvelopeTitle(string $title)`           | Title shown to signers                           |
 | `setEnvelopeDescription(string $msg)`       | Message to signers                               |
+| `setReturnUrl(?string $url)`                | Absolute `http`/`https` URL for post-sign redirect |
 | `setSignatureOrder(string $order)`          | `ordered` or `any` (see `SignatureOrder`)        |
 | `setSignatureLevel(string $level)`          | Level imposed on all participants                |
 | `setSigners(Signer[] $signers)`             | Signers with contact info and field positions    |
@@ -233,11 +236,13 @@ Each `Signer` needs `firstName`, `lastName`, `email`, `phone` (E.164, e.g. `+225
 
 A successful envelope response is HTTP `201` and includes `batch_id`, `title`, `documents` (each with `attachments`), and `signers` (each with `signing_url` and `status`).
 
+**`return_url`:** optional absolute `http`/`https` URL (no embedded credentials). The API stores it on the envelope and appends it as `?return_url=` on every `signing_url`, including automatic invitations for the next signer. After the signer finishes (sign or refuse), the hosted signing page redirects the browser there and adds `status` (`signed` or `refused`) plus `batch_id`.
+
 ### Multipart payload (`envelopes`)
 
 1. **`documents[]`** — one part per PDF (with filename)
 2. **`attachments_{index}[]`** — optional files for that document index
-3. **`payload`** — JSON string: `title`, `message`, `signing_order`, `signature_level`, `signers`
+3. **`payload`** — JSON string: `title`, `message`, `signing_order`, `signature_level`, `signers`, optional `return_url`
 
 ### Qualified signature (one shot)
 

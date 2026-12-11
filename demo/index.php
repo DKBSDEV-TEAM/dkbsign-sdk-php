@@ -144,6 +144,7 @@ function createEnvelope(DKBSign $client): HttpResponse
         ->setInitiatorName(posted('initiator', 'DKBSIGN') ?: 'DKBSIGN')
         ->setEnvelopeTitle(required('title'))
         ->setEnvelopeDescription(posted('description'))
+        ->setReturnUrl(posted('return_url') ?: null)
         ->setSignatureOrder(posted('signature_order', SignatureOrder::ORDERED->value))
         ->setSignatureLevel(posted('signature_level', SignatureLevel::ADVANCED->value))
         ->setSigners([
@@ -680,7 +681,7 @@ $tabs = [
 
     <section class="panel" id="panel-envelope" <?= $active === 'envelope' ? '' : 'hidden' ?>>
         <h2>Create envelope</h2>
-        <p class="hint">Creates the batch and returns each signer’s <code>signing_url</code>. It does not send email. Attachments are stored with a document and are not signed.</p>
+        <p class="hint">Creates the batch and returns each signer’s <code>signing_url</code>. It does not send email. Attachments are stored with a document and are not signed. Optional <code>return_url</code> is appended to each signing link; the hosted page redirects there after sign or refuse.</p>
         <?= $active === 'envelope' ? $resultBlock : '' ?>
         <form method="post" enctype="multipart/form-data">
             <input type="hidden" name="action" value="envelope">
@@ -690,6 +691,7 @@ $tabs = [
                 <label>Attachment document index<input name="attachment_index" type="number" min="0" value="<?= field('attachment_index', '0') ?>"></label>
                 <label>Title<input name="title" value="<?= field('title', 'NDA') ?>" required></label>
                 <label>Description<input name="description" value="<?= field('description', 'Please sign this document') ?>"></label>
+                <label>Return URL<input name="return_url" type="url" value="<?= field('return_url') ?>" placeholder="https://integrator.example/after-sign"></label>
                 <label>Initiator<input name="initiator" value="<?= field('initiator', 'DKBSIGN') ?>"></label>
                 <label>Order
                     <select name="signature_order"><?= options($orders, posted('signature_order', SignatureOrder::ORDERED->value)) ?></select>
