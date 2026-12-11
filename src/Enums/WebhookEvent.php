@@ -13,4 +13,12 @@ enum WebhookEvent: string
     case ENVELOPE_REFUSED = 'envelope.refused';
 
     case ENVELOPE_CANCELLED = 'envelope.cancelled';
+
+    case IDENTITY_PENDING = 'identity.pending';
+
+    case IDENTITY_APPROVED = 'identity.approved';
+
+    case IDENTITY_REJECTED = 'identity.rejected';
+
+    case IDENTITY_REVOKED = 'identity.revoked';
 }

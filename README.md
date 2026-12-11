@@ -314,7 +314,7 @@ $one = $client->getEnvelope($sent->body['envelopes'][0]['batch_id'] ?? '…');
 
 ### Signature webhooks
 
-Register an HTTPS URL to receive envelope lifecycle events (`signer.signed`, `envelope.completed`, `envelope.refused`, `envelope.cancelled`). The API returns `secret` **once** on create/rotate — store it and verify `X-DKBSign-Signature` on each delivery.
+Register an HTTPS URL to receive envelope lifecycle and identity verification events (`signer.signed`, `envelope.completed`, `envelope.refused`, `envelope.cancelled`, `identity.pending`, `identity.approved`, `identity.rejected`, `identity.revoked`). The API returns `secret` **once** on create/rotate — store it and verify `X-DKBSign-Signature` on each delivery. Existing webhooks keep their stored event list until you update them.
 
 ```php
 use DKBSign\DKBSign;
@@ -330,6 +330,10 @@ $created = $client->createWebhook(
         WebhookEvent::ENVELOPE_COMPLETED,
         WebhookEvent::ENVELOPE_REFUSED,
         WebhookEvent::ENVELOPE_CANCELLED,
+        WebhookEvent::IDENTITY_PENDING,
+        WebhookEvent::IDENTITY_APPROVED,
+        WebhookEvent::IDENTITY_REJECTED,
+        WebhookEvent::IDENTITY_REVOKED,
     ],
 );
 // $created->statusCode === 201
@@ -472,6 +476,10 @@ Qualified signing accepts `signature`, `initials`, and `text`. Envelopes and sel
 | `ENVELOPE_COMPLETED`  | `envelope.completed`  |
 | `ENVELOPE_REFUSED`    | `envelope.refused`    |
 | `ENVELOPE_CANCELLED`  | `envelope.cancelled`  |
+| `IDENTITY_PENDING`    | `identity.pending`    |
+| `IDENTITY_APPROVED`   | `identity.approved`   |
+| `IDENTITY_REJECTED`   | `identity.rejected`   |
+| `IDENTITY_REVOKED`    | `identity.revoked`    |
 
 ## Demo
 
