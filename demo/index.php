@@ -154,17 +154,18 @@ function createEnvelope(DKBSign $client): HttpResponse
                 email: required('email'),
                 phone: required('phone'),
                 priority: max(1, (int) posted('priority', '1')),
-                positions: [
-                    new Position(
+                positions: array_map(
+                    static fn (int $documentIndex): Position => new Position(
                         x: (float) posted('x', '120'),
                         y: (float) posted('y', '200'),
                         width: (float) posted('width', '200'),
                         height: (float) posted('height', '70'),
                         page: (float) posted('page', '0'),
                         fieldType: posted('field_type', FieldType::SIGNATURE->value),
-                        documentIndex: max(0, (int) posted('document_index', '0')),
+                        documentIndex: $documentIndex,
                     ),
-                ],
+                    array_keys($documents),
+                ),
             ),
         ]);
 
@@ -681,7 +682,7 @@ $tabs = [
 
     <section class="panel" id="panel-envelope" <?= $active === 'envelope' ? '' : 'hidden' ?>>
         <h2>Create envelope</h2>
-        <p class="hint">Creates the batch and returns each signer’s <code>signing_url</code>. It does not send email. Attachments are stored with a document and are not signed. Optional <code>return_url</code> is appended to each signing link; the hosted page redirects there after sign or refuse.</p>
+        <p class="hint">Creates the batch and returns each signer’s <code>signing_url</code>. It does not send email. The signer is placed at the same page and position on every PDF. Attachments are stored with a document and are not signed. Optional <code>return_url</code> is appended to each signing link; the hosted page redirects there after sign or refuse.</p>
         <?= $active === 'envelope' ? $resultBlock : '' ?>
         <form method="post" enctype="multipart/form-data">
             <input type="hidden" name="action" value="envelope">
@@ -709,7 +710,6 @@ $tabs = [
                 <label>Field type
                     <select name="field_type"><?= options($fieldTypes, posted('field_type', FieldType::SIGNATURE->value)) ?></select>
                 </label>
-                <label>Document index<input name="document_index" type="number" min="0" value="<?= field('document_index', '0') ?>"></label>
                 <label>Page<input name="page" type="number" min="0" value="<?= field('page', '0') ?>"></label>
                 <label>X<input name="x" value="<?= field('x', '120') ?>"></label>
                 <label>Y<input name="y" value="<?= field('y', '200') ?>"></label>
